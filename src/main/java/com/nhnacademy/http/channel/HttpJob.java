@@ -19,6 +19,7 @@ import java.net.Socket;
 import java.net.URL;
 import java.security.cert.CRL;
 import java.util.Objects;
+import java.nio.charset.StandardCharsets;
 
 @Slf4j
 public class HttpJob implements Executable {
@@ -38,12 +39,44 @@ public class HttpJob implements Executable {
 
     @Override
     public void execute(){
+    //TODO#23
+        try (
+            BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(client.getInputStream()));
+            BufferedWriter bufferedWriter = new BufferedWriter(new OutputStreamWriter(client.getOutputStream()))
+        ) {
+            StringBuilder requestBuilder = new StringBuilder();
+            log.debug("------HTTP-REQUEST_start()");
+            while (true) {
+                String line = bufferedReader.readLine();
+                requestBuilder.append(line).append(CRLF);
+                log.debug("{}", line);
+                if (Objects.isNull(line) || line.isEmpty()) {
+                    break;
+                }
+            }
+            log.debug("------HTTP-REQUEST_end()");
 
-        //TODO#23 HttpJob는 execute() method를 구현 합니다. step2~3 참고하여 구현합니다.
-        //<html><body><h1>thread-0:hello java</h1></body>
-        //<html><body><h1>thread-1:hello java</h1></body>
-        //<html><body><h1>thread-2:hello java</h1></body>
-        //....
+            StringBuilder responseBody = new StringBuilder();
+            responseBody.append("<html>");
+            responseBody.append("<body>");
+            responseBody.append(String.format("<h1>%s:hello java</h1>", Thread.currentThread().getName()));
+            responseBody.append("</body>");
+            responseBody.append("</html>");
 
+            StringBuilder responseHeader = new StringBuilder();
+            responseHeader.append(String.format("HTTP/1.0 200 OK%s", CRLF));
+            responseHeader.append(String.format("Server: HTTP server/0.1%s", CRLF));
+            responseHeader.append(String.format("Content-Type: text/html; charset=UTF-8%s", CRLF));
+            responseHeader.append(String.format("Connection: close%s", CRLF));
+            int contentLength = responseBody.toString().getBytes(StandardCharsets.UTF_8).length;
+            responseHeader.append(String.format("Content-Length: %d%s", contentLength, CRLF));
+            responseHeader.append(CRLF);
+
+            bufferedWriter.write(responseHeader.toString());
+            bufferedWriter.write(responseBody.toString());
+            bufferedWriter.flush();
+        } catch (IOException e) {
+            log.error("socket error : {}", e);
+        }
     }
 }
