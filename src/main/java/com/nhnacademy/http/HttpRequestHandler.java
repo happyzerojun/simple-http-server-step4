@@ -35,10 +35,12 @@ public class HttpRequestHandler implements Runnable {
         while (!Thread.currentThread().isInterrupted()) {
             try {
                 //TODO#14 requestChannel로 부터 httpJob을 할당 받습니다.
-                Executable httpJob = null;
+                // 큐가 비어 있으면 getHttpJob() 안에서 작업이 들어올 때까지 대기(WAITING)합니다.
+                Executable httpJob = requestChannel.getHttpJob();
 
                 //TODO#15 httpJob 객체의 execute() method를 실행 합니다.
-
+                // WorkerThread는 작업이 무엇인지 몰라도 Executable 인터페이스의 execute()만 호출하면 됩니다.
+                httpJob.execute();
 
             } catch (Exception e) {
                 // 상위 레벨의 다른 코드 또는 스레드가 이 스레드가 인터럽트 되었음을 인지 할 수 있습니다.

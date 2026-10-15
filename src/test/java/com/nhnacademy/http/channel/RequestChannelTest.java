@@ -32,14 +32,17 @@ class RequestChannelTest {
         long queueSize = (long) readFieldValue.get();
 
         //TODO#113 기본 생성자를 이용해서 생성된 requestChannel의 queueSize가 10인지 검증 합니다.
-
+        // 기본 생성자는 QUEUE_MAX_SIZE(10)를 사용합니다.
+        Assertions.assertEquals(10, queueSize);
     }
 
     @Test
     @DisplayName("queueSize=-5")
     void constructorTest2(){
         //TODO#114 RequestChannel 객체 생성시 queueSize -5 이면 IllegalArgumentException 발생하는지 검증 합니다.
-
+        Assertions.assertThrows(IllegalArgumentException.class, ()->{
+            new RequestChannel(-5);
+        });
     }
 
     @Test
@@ -47,7 +50,11 @@ class RequestChannelTest {
     void addRequest_5_times() throws Exception {
         RequestChannel requestChannel = new RequestChannel();
         //TODO#115 requestChannel에 5개의 아무것도 실행하지 않는 작업을(Executable) 등록 합니다. Executable : ()->{} 사용합니다.
-
+        // Executable은 메서드가 하나뿐인 인터페이스라서 ()->{} 람다로 구현할 수 있습니다.
+        // 5개 < queueSize(10) 이므로 대기 없이 바로 추가됩니다.
+        for(int i=0; i<5; i++){
+            requestChannel.addHttpJob(()->{});
+        }
 
         Try<Object> readFieldValue = ReflectionUtils.tryToReadFieldValue(RequestChannel.class, "requestQueue", requestChannel);
         Queue queue = (Queue) readFieldValue.get();
@@ -61,7 +68,17 @@ class RequestChannelTest {
         RequestChannel requestChannel = new RequestChannel(10);
 
         //TODO#116 requestChannel에 11개의 빈 작업을 등록하는 thread를 구현 하세요. 빈 작업: ()->{}
-        Thread thread = null;
+        // 10개까지는 바로 들어가고, 11번째에서 큐가 가득 차 wait() 상태로 멈춥니다.
+        // (테스트 마지막 thread.interrupt()로 대기가 풀리면 RuntimeException이 발생하므로 잡아서 종료합니다)
+        Thread thread = new Thread(()->{
+            try {
+                for(int i=0; i<11; i++){
+                    requestChannel.addHttpJob(()->{});
+                }
+            } catch (RuntimeException e) {
+                log.debug("addHttpJob interrupted : {}", e.getMessage());
+            }
+        });
 
         thread.start();
         Thread.sleep(2000);
@@ -83,7 +100,9 @@ class RequestChannelTest {
             requestChannel.addHttpJob(()->{});
         }
         //TODO#117 requestChannel 작업을 할당 받아 실행 하세요.
-        Executable executable = null;
+        // getHttpJob()으로 하나를 꺼내면(poll) 큐에서 제거되어 5 -> 4개가 됩니다.
+        Executable executable = requestChannel.getHttpJob();
+        executable.execute();
 
         Try<Object> readFieldValue = ReflectionUtils.tryToReadFieldValue(RequestChannel.class, "requestQueue", requestChannel);
         Queue queue = (Queue) readFieldValue.get();
@@ -109,7 +128,9 @@ class RequestChannelTest {
         log.debug("{} : {}", thread.getName(),thread.getState());
 
         //TODO#118 thread의 상태가 WAITING 상태인지 검증 합니다.
-
+        // 빈 큐에서 getHttpJob()을 호출하면 wait()로 대기 -> 시간 제한 없는 wait()는 WAITING 상태입니다.
+        // (sleep(ms)/wait(ms)처럼 시간을 주면 TIMED_WAITING, synchronized lock을 기다리면 BLOCKED)
+        Assertions.assertEquals(Thread.State.WAITING, thread.getState());
 
         thread.interrupt();
     }

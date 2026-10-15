@@ -36,7 +36,10 @@ class WorkerThreadPoolTest {
     @DisplayName("poolSize < 0")
     void constructorTest1(){
         //TODO#101 poolsize <0  IllegalArgumentException 발생하는지 검증 합니다.
-
+        // poolSize < 1 이면 생성자에서 예외 발생 (TODO#1)
+        Assertions.assertThrows(IllegalArgumentException.class, ()->{
+            new WorkerThreadPool(-1, new RequestChannel());
+        });
     }
 
     @Test
@@ -44,7 +47,10 @@ class WorkerThreadPoolTest {
     @DisplayName("runnable  parameter check ")
     void constructorTest2(){
         //TODO#102 runable parameter null 이면 IllegalArgumentException 발생하는지 검증 합니다.
-
+        // requestChannel이 null 이면 생성자에서 예외 발생 (TODO#2)
+        Assertions.assertThrows(IllegalArgumentException.class, ()->{
+            new WorkerThreadPool(5, null);
+        });
     }
 
     @Test
@@ -55,7 +61,8 @@ class WorkerThreadPoolTest {
         Thread[] workerThreads = (Thread[]) readFieldValue.get();
 
         //TODO#103 기본 생성자로 생성한  threadList poolSize가 10으로 생성되었는지 검증 합니다.
-
+        // beforeAllSetUp에서 new WorkerThreadPool(10, requestChannel)로 생성 -> 배열 길이 10
+        Assertions.assertEquals(10, workerThreads.length);
     }
 
     @Test
@@ -68,7 +75,12 @@ class WorkerThreadPoolTest {
         int aliveCount = 0;
 
         //TODO#104 workerThreads의 각각의 thread가 isAlive()면 aliveCount++ 될 수 있또록 구현
-
+        // start() 후 getHttpJob()에서 대기(WAITING) 중인 thread도 종료되지 않았으므로 isAlive() == true
+        for(Thread workerThread : workerThreads){
+            if(workerThread.isAlive()){
+                aliveCount++;
+            }
+        }
 
         log.debug("aliveCount:{}",aliveCount);
         Assertions.assertEquals(10,aliveCount);
@@ -86,6 +98,12 @@ class WorkerThreadPoolTest {
         int terminatedCount = 0;
 
         //TODO#105 threadList의 각각의 thread의 상태가 TERMINATED이면 terminatedCount++ 될 수 있도록 구현 합니다.
+        // stop()이 join()으로 모든 thread의 종료를 기다렸으므로 상태는 TERMINATED 여야 합니다.
+        for(Thread workerThread : workerThreads){
+            if(workerThread.getState() == Thread.State.TERMINATED){
+                terminatedCount++;
+            }
+        }
 
         log.debug("terminatedCount:{}",terminatedCount);
         Assertions.assertEquals(10,terminatedCount);
